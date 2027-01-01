@@ -25,3 +25,14 @@ data/metadata/
 target/
 dbt_packages/
 logs/dbt.log
+
+# Local Terraform metadata, inputs, state and reviewed plans
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+*.auto.tfvars
+backend.local.hcl
+.etl-guard.zip

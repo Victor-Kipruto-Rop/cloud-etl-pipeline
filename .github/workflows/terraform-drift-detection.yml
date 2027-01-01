@@ -1,44 +1,60 @@
-name: 'Terraform: Drift Detection & State Checks'
-
+name: Terraform drift and state checks
 on:
   schedule:
-    - cron: '0 2 * * *' # daily at 02:00 UTC
+    - cron: '0 2 * * *'
   workflow_dispatch: {}
-
+permissions:
+  contents: read
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+  TF_BACKENDS_JSON: ${{ secrets.TF_BACKENDS_JSON }}
+  TF_DRIFT_ENABLED: ${{ vars.TF_DRIFT_ENABLED }}
+  PROCESSING_IMAGE: ${{ vars.PROCESSING_IMAGE }}
+  TF_CLOUD_ENABLED: ${{ vars.TF_CLOUD_ENABLED }}
 jobs:
   drift:
+    if: >-
+      github.repository == 'Victor-Kipruto-Rop/cloud-etl-pipeline' && github.ref == 'refs/heads/main' &&
+      vars.TF_CLOUD_ENABLED == 'true' && vars.TF_DRIFT_ENABLED == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [dev, staging, prod]
+    concurrency:
+      group: terraform-${{ matrix.target }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      id-token: write
     env:
-      TF_IN_AUTOMATION: 'true'
+      TF_TARGET: ${{ matrix.target }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up AWS credentials
-        uses: aws-actions/configure-aws-credentials@v2
+      - uses: actions/checkout@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
-          aws-region: us-east-1
-
-      - name: Install Terraform
-        uses: hashicorp/setup-terraform@v2
+          persist-credentials: false
+      - name: Check sources before authentication
+        run: python3 scripts/terraform_ci.py preflight "$TF_TARGET"
+      - uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: 1.5.0
-
-      - name: Make scripts executable
+          terraform_version: 1.8.5
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v5.1.1
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: ${{ secrets.TF_PLAN_ROLE_ARN }}
+          allowed-account-ids: ${{ env.AWS_ACCOUNT_ID }}
+          role-session-name: ci-${{ github.run_id }}
+      - name: Detect drift in the selected existing workspace
+        shell: bash
         run: |
-          chmod +x terraform/init_workspace.sh
-          chmod +x terraform/drift_check.sh
-
-      - name: Run drift checks for all environments
-        run: |
-          for env in dev staging prod; do
-            echo "=== Checking $env ==="
-            set -o pipefail
-            ./terraform/drift_check.sh "$env" || DRIFT_RESULT=$?
-            if [ "${DRIFT_RESULT:-0}" -eq 2 ]; then
-              echo "Drift detected in $env"
-              exit 1
-            fi
-            unset DRIFT_RESULT
-          done
+          set -euo pipefail
+          rc=0
+          bash terraform/drift_check.sh "$TF_TARGET" || rc=$?
+          case "$rc" in
+            0) echo "$TF_TARGET clean" ;;
+            2) echo "::error::$TF_TARGET drift detected (exit 2)"; exit 1 ;;
+            *) echo "::error::$TF_TARGET check failed (exit $rc)"; exit "$rc" ;;
+          esac

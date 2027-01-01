@@ -1,11 +1,3 @@
-Bootstrap Terraform module to create an S3 bucket and DynamoDB table for storing Terraform state and locks.
+# State infrastructure
 
-Usage (local):
-
-```bash
-cd terraform/bootstrap
-terraform init
-terraform apply -var 'bucket_name=terraform-state-123456789012-dev' -var 'dynamodb_table_name=terraform-state-lock-dev' -var 'region=us-east-1'
-```
-
-The outputs include `bucket_name` and `dynamodb_table_name` which can be used to populate `terraform/backends/backend.<env>.hcl`.
+The GitHub workflow validates the bootstrap runner without applying it. Provisioning or migrating state needs independent review and durable state ownership. Inspect existing bucket ACLs and permissions before considering the ownership control change. See [the workflow guide](../USAGE.md).

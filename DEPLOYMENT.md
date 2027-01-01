@@ -56,15 +56,7 @@ Rollback actions should include:
 
 ## Terraform remote backend and locking
 
-Terraform should use a remote S3 backend with DynamoDB locking. A template is provided at `terraform/backend.hcl.example`.
-
-Example initialization:
-
-```bash
-terraform init -backend-config=backend.hcl
-```
-
-This prevents concurrent state mutation and ensures consistent environment drift control across dev, staging, and production.
+See [the workflow guide](terraform/USAGE.md) for the deployment and state checks. Pushes and pull requests only verify code. Terraform apply requires a separate reviewed dispatch for the same commit, target and plan. State bootstrap in Actions is validation only. Do not use local state to recreate existing infrastructure.
 
 ## Database migration deployment gates and rollback strategy
 

@@ -9,6 +9,7 @@ from typing import Any, Dict, Optional
 
 import pandas as pd
 from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.engine import URL
 from sqlalchemy.exc import SQLAlchemyError
 
 logger = logging.getLogger(__name__)
@@ -71,7 +72,14 @@ class DatabaseManager:
 
     def build_connection_string(self) -> str:
         """Build SQLAlchemy connection string."""
-        return f"postgresql://{self.user}:{self.password}@{self.host}:{self.port}/{self.database}"
+        return URL.create(
+            "postgresql+psycopg2",
+            username=self.user,
+            password=self.password,
+            host=self.host,
+            port=self.port,
+            database=self.database,
+        ).render_as_string(hide_password=False)
 
     def connect(self) -> None:
         """Establish database connection."""

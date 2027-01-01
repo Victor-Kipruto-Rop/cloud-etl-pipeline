@@ -43,7 +43,6 @@ def initialize_glue_job(
     spark.conf.set("spark.sql.adaptive.coalescePartitions.enabled", "true")
     
     logger.info(f"Initialized Glue job: {job_name}")
-    logger.info(f"Job arguments: {args}")
     
     return sc, glueContext, job, args
 

@@ -34,7 +34,7 @@ domains:
     raw_path: "s3://{bucket}/raw/healthcare/{date}/"
     processed_path: "s3://{bucket}/processed/healthcare/{date}/"
     partition_columns:
-      - "diagnosis_year"
+      - "snapshot_year"
       - "age_group"
     fact_table: "fact_diagnoses"
     dimension_tables:

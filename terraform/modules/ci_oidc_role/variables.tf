@@ -10,9 +10,13 @@ variable "repository" {
 }
 
 variable "branch" {
-  description = "Optional branch filter for OIDC subject (e.g. refs/heads/main). If empty, allows any branch for the repo."
+  description = "Exact branch name for the read-only workflow."
   type        = string
-  default     = ""
+  default     = "main"
+  validation {
+    condition     = can(regex("^[a-zA-Z0-9_./-]+$", var.branch))
+    error_message = "Specify an exact branch name."
+  }
 }
 
 variable "state_bucket_arn" {
@@ -49,6 +53,4 @@ variable "bootstrap_dynamodb_table" {
   description = "Name of the DynamoDB lock table created by the bootstrap role (used to scope DynamoDB permissions)"
   type        = string
   default     = ""
-}</oldString>
-
-
+}

@@ -1,15 +1,3 @@
-# CI OIDC Role module
+# CI state reader
 
-This Terraform module creates two IAM roles for GitHub Actions OIDC-based access:
-
-- `tf_runner` — least-privilege role used by CI to read/write Terraform state and lock/unlock DynamoDB.
-- `tf_bootstrap` — limited role used by a bootstrap workflow to create the S3 bucket and DynamoDB table.
-
-Inputs:
-- `repository` — GitHub repository (owner/repo) used to restrict the OIDC subject.
-- `branch` — optional branch filter (e.g. `main`). If empty, any branch in the repo is allowed.
-- `state_bucket_arn`, `dynamodb_table_arn` — ARNs for the state resources to grant access to.
-
-Outputs:
-- `runner_role_arn` — ARN for the TF runner role.
-- `bootstrap_role_arn` — ARN for the bootstrap role.
+This optional example binds the OIDC subject to one exact repository branch. It grants state reads and DynamoDB locking. The legacy bootstrap role remains at its original resource address with explicit denial. Review all existing role consumers before any deployment. Provider read permissions, protected writer identities and ETL roles are separate. See [the workflow guide](../../USAGE.md).

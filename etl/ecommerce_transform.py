@@ -372,7 +372,7 @@ class EcommerceETL:
         results = checker.get_summary()
         
         if not results['all_passed']:
-            logger.warning(f"Quality checks failed for {name}: {results}")
+            raise ValueError(f"Quality checks failed for {name}: {results}")
         else:
             logger.info(f"All quality checks passed for {name}")
         
@@ -433,32 +433,32 @@ def main():
             fact_orders,
             f"{processed_path}/fact_orders/",
             partition_columns=['order_year', 'order_month'],
-            mode='overwrite'
+            mode="errorifexists"
         )
         
         write_to_s3_parquet(
             dim_customers,
             f"{processed_path}/dim_customers/",
-            mode='overwrite'
+            mode="errorifexists"
         )
         
         write_to_s3_parquet(
             dim_products,
             f"{processed_path}/dim_products/",
-            mode='overwrite'
+            mode="errorifexists"
         )
         
         write_to_s3_parquet(
             dim_sellers,
             f"{processed_path}/dim_sellers/",
-            mode='overwrite'
+            mode="errorifexists"
         )
         
         write_to_s3_parquet(
             fact_order_items,
             f"{processed_path}/fact_order_items/",
             partition_columns=['order_year', 'order_month'],
-            mode='overwrite'
+            mode="errorifexists"
         )
         
         logger.info("=== ETL Job Completed Successfully ===")

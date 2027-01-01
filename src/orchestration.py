@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -16,7 +17,9 @@ class PipelineOrchestrator:
         self.max_workers = max_workers
         self._jobs: Dict[str, Dict[str, Any]] = {}
         self._lock = threading.RLock()
-        self._executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="pipeline-job")
+        self._executor = ThreadPoolExecutor(
+            max_workers=max_workers, thread_name_prefix="pipeline-job"
+        )
         self._job_sequence = 0
 
     def _next_job_id(self) -> str:
@@ -56,25 +59,53 @@ class PipelineOrchestrator:
         def _run_job() -> Any:
             with self._lock:
                 self._jobs[job_id]["status"] = "running"
-                self._jobs[job_id]["updated_at"] = datetime.now(timezone.utc).isoformat()
+                self._jobs[job_id]["updated_at"] = datetime.now(
+                    timezone.utc
+                ).isoformat()
 
             try:
                 # inject cancel_event into kwargs so long-running jobs can honor cancellation
                 kwargs_with_event = dict(kwargs)
-                kwargs_with_event.setdefault("cancel_event", cancel_event)
+                try:
+                    signature = inspect.signature(func)
+                except (TypeError, ValueError):
+                    signature = None
+                if signature is not None:
+                    params = signature.parameters
+                    event = params.get("cancel_event")
+                    accepts = event and event.kind in (
+                        inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                        inspect.Parameter.KEYWORD_ONLY,
+                    )
+                    if accepts or any(
+                        p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()
+                    ):
+                        bound = signature.bind_partial(*args, **kwargs)
+                        if "cancel_event" not in bound.arguments:
+                            kwargs_with_event.setdefault("cancel_event", cancel_event)
                 result = func(*args, **kwargs_with_event)
                 with self._lock:
                     self._jobs[job_id]["status"] = "completed"
                     self._jobs[job_id]["result"] = result
-                    self._jobs[job_id]["updated_at"] = datetime.now(timezone.utc).isoformat()
-                    self._jobs[job_id]["finished_at"] = datetime.now(timezone.utc).isoformat()
+                    self._jobs[job_id]["updated_at"] = datetime.now(
+                        timezone.utc
+                    ).isoformat()
+                    self._jobs[job_id]["finished_at"] = datetime.now(
+                        timezone.utc
+                    ).isoformat()
                 return result
-            except Exception as exc:  # pragma: no cover - exercised by actual runtime usage
+            except (
+                Exception
+            ) as exc:  # pragma: no cover - exercised by actual runtime usage
                 with self._lock:
                     self._jobs[job_id]["status"] = "failed"
                     self._jobs[job_id]["error"] = str(exc)
-                    self._jobs[job_id]["updated_at"] = datetime.now(timezone.utc).isoformat()
-                    self._jobs[job_id]["finished_at"] = datetime.now(timezone.utc).isoformat()
+                    self._jobs[job_id]["updated_at"] = datetime.now(
+                        timezone.utc
+                    ).isoformat()
+                    self._jobs[job_id]["finished_at"] = datetime.now(
+                        timezone.utc
+                    ).isoformat()
                 raise
 
         future = self._executor.submit(_run_job)
@@ -94,7 +125,11 @@ class PipelineOrchestrator:
 
             status = dict(job)
             future = job.get("future")
-            if future is not None and future.done() and job["status"] not in {"completed", "failed"}:
+            if (
+                future is not None
+                and future.done()
+                and job["status"] not in {"completed", "failed"}
+            ):
                 try:
                     future.result()
                 except Exception:

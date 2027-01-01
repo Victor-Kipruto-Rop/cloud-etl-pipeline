@@ -46,9 +46,9 @@ class IngestConfig:
         return cls(
             domain=domain,
             kaggle_dataset=domain_config['kaggle_dataset'],
-            bucket_name=global_config['bucket_name'],
+            bucket_name=os.getenv("ETL_DATA_BUCKET") or global_config["bucket_name"],
             raw_prefix=f"raw/{domain}",
-            aws_region=global_config['region'],
+            aws_region=os.getenv("AWS_REGION") or global_config["region"],
             retry_attempts=global_config.get('retry_attempts', 3),
             retry_delay=global_config.get('retry_delay_seconds', 30)
         )

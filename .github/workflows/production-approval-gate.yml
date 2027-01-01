@@ -25,17 +25,23 @@ on:
         required: true
         type: string
 
+permissions:
+  contents: read
+
 jobs:
   approve-production:
     name: Production approval requirement
     if: ${{ inputs.environment == 'production' || github.event.inputs.environment == 'production' }}
     runs-on: ubuntu-latest
     environment: production
+    timeout-minutes: 5
 
     steps:
       - name: Confirm production readiness
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
-          echo "Production deployment approval requested for tag ${{ inputs.release_tag || github.event.inputs.release_tag }}"
+          printf 'Production readiness for %s\n' "$RELEASE_TAG"
           echo "This workflow must be approved by a repository maintainer or production reviewer."
 
       - name: Validate deployment health endpoint
@@ -46,7 +52,7 @@ jobs:
             echo "DEPLOY_HEALTH_URL is required for production deployments."
             exit 1
           fi
-          curl -fsS "${DEPLOY_HEALTH_URL}/health" | python -c "import json,sys; payload=json.load(sys.stdin); assert payload.get('overall_status') in {'healthy','warning'}, payload; print('production health check passed:', payload.get('overall_status'))"
+          curl --proto "=https" --max-time 20 -fsS "${DEPLOY_HEALTH_URL}/health" | python -c "import json,sys; payload=json.load(sys.stdin); sys.exit(0 if payload.get('overall_status') == 'healthy' else 1)"
 
       - name: Production gate passed
         run: echo "Production approval gate passed. Release may proceed."

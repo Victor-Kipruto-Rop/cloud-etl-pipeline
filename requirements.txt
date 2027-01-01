@@ -18,6 +18,7 @@ tenacity
 prometheus-client
 pytz
 boto3
+PyYAML
 kaggle
 pyarrow
 testcontainers[postgres]

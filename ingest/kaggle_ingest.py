@@ -6,7 +6,7 @@ import boto3
 import zipfile
 import tempfile
 import shutil
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
 from pathlib import Path
 import time
@@ -128,7 +128,7 @@ class KaggleIngestor:
                 )
                 
                 # Get list of downloaded files
-                downloaded_files = list(Path(download_path).glob('*'))
+                downloaded_files = list(Path(download_path).rglob('*'))
                 logger.info(f"Successfully downloaded {len(downloaded_files)} files")
                 
                 return [str(f) for f in downloaded_files if f.is_file()]
@@ -164,7 +164,7 @@ class KaggleIngestor:
         default_metadata = {
             'domain': self.domain,
             'kaggle_dataset': self.kaggle_dataset,
-            'ingestion_timestamp': datetime.utcnow().isoformat()
+            'ingestion_timestamp': datetime.now(timezone.utc).isoformat()
         }
         
         if metadata:
@@ -172,6 +172,13 @@ class KaggleIngestor:
         
         for local_file in local_files:
             filename = os.path.basename(local_file)
+            if self.domain == "finance":
+                category = {"stocks": "Stocks", "etfs": "ETFs"}.get(Path(local_file).parent.name.lower())
+                if not category or not filename.lower().endswith(".txt"):
+                    continue
+                if not Path(local_file).stat().st_size:
+                    continue
+                filename = category + "/" + Path(filename).stem + ".txt"
             s3_key = f"{s3_prefix}/{filename}"
             
             for attempt in range(self.retry_attempts):
@@ -200,6 +207,8 @@ class KaggleIngestor:
                     else:
                         raise
         
+        if not uploaded_files:
+            raise ValueError("No supported input files uploaded")
         return uploaded_files
     
     def ingest(self, date_str: Optional[str] = None) -> Dict[str, Any]:
@@ -217,9 +226,9 @@ class KaggleIngestor:
             Exception: If ingestion fails
         """
         if date_str is None:
-            date_str = datetime.utcnow().strftime('%Y-%m-%d')
+            date_str = datetime.now(timezone.utc).strftime('%Y-%m-%d')
         
-        start_time = datetime.utcnow()
+        start_time = datetime.now(timezone.utc)
         logger.info(f"Starting ingestion for {self.domain} domain on {date_str}")
         
         temp_dir = None
@@ -244,7 +253,7 @@ class KaggleIngestor:
                 metadata={'ingestion_date': date_str}
             )
             
-            end_time = datetime.utcnow()
+            end_time = datetime.now(timezone.utc)
             duration = (end_time - start_time).total_seconds()
             
             result = {
@@ -354,7 +363,7 @@ def main():
     print(json.dumps(result, indent=2))
     
     # Verify upload
-    date_str = args.date or datetime.utcnow().strftime('%Y-%m-%d')
+    date_str = args.date or datetime.now(timezone.utc).strftime('%Y-%m-%d')
     s3_prefix = f"{config.raw_prefix}/{date_str}"
     verification = ingestor.verify_s3_upload(s3_prefix)
     print("\nVerification:")

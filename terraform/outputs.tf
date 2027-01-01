@@ -132,23 +132,26 @@ output "redshift_role_arn" {
 
 # Deployment Information
 output "deployment_info" {
+  sensitive   = true
   description = "Deployment information and next steps"
-  value = <<-EOT
+  value       = <<-EOT
     ========================================
     Cloud ETL Pipeline - Deployment Complete
     ========================================
-    
+
     Environment: ${var.environment}
     Region: ${var.aws_region}
-    
+
     Next Steps:
     1. Upload Glue scripts to: s3://${module.s3.scripts_bucket_name}/glue/
     2. Upload Airflow DAGs to: s3://${module.s3.scripts_bucket_name}/dags/
     3. Access MWAA: ${module.airflow.webserver_url}
     4. Connect to Redshift: ${module.redshift.cluster_endpoint}
     5. View CloudWatch dashboards for monitoring
-    
+
     For detailed deployment instructions, see DEPLOYMENT.md
     ========================================
   EOT
 }
+output "feature_pipeline" { value = module.sagemaker.pipeline_arn }
+output "ingestion_secret_arn" { value = module.secrets.kaggle_arn }

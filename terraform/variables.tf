@@ -11,13 +11,21 @@ variable "aws_region" {
 variable "aws_account_id" {
   description = "AWS Account ID"
   type        = string
+  validation {
+    condition     = can(regex("^[0-9]{12}$", var.aws_account_id))
+    error_message = "Supply a 12-digit account ID."
+  }
+}
+
+variable "alert_topic_arn" {
+  description = "Existing SNS alert topic for monitoring"
+  type        = string
 }
 
 variable "environment" {
   description = "Environment name (dev, staging, prod)"
   type        = string
-  default     = "prod"
-  
+
   validation {
     condition     = contains(["dev", "staging", "prod"], var.environment)
     error_message = "Environment must be dev, staging, or prod."
@@ -45,6 +53,10 @@ variable "glue_database_name" {
 }
 
 variable "domains" {
+  validation {
+    condition     = length(var.domains) > 0 && length(distinct(var.domains)) == length(var.domains) && alltrue([for d in var.domains : contains(["ecommerce", "finance", "climate", "sports", "healthcare"], d)])
+    error_message = "Select distinct supported domains."
+  }
   description = "Data pipeline domains"
   type        = list(string)
   default     = ["ecommerce", "healthcare", "finance", "sports", "climate"]
@@ -72,7 +84,7 @@ variable "redshift_master_username" {
 variable "redshift_node_type" {
   description = "Redshift node type"
   type        = string
-  default     = "dc2.large"
+  default     = "ra3.xlplus"
 }
 
 variable "redshift_number_of_nodes" {
@@ -91,7 +103,7 @@ variable "mwaa_environment_name" {
 variable "mwaa_airflow_version" {
   description = "Apache Airflow version"
   type        = string
-  default     = "2.5.1"
+  default     = "2.10.3"
 }
 
 variable "mwaa_environment_class" {
@@ -138,4 +150,19 @@ variable "tags" {
   description = "Additional tags for all resources"
   type        = map(string)
   default     = {}
+}
+
+variable "glue_release" {
+  type = string
+  validation {
+    condition     = can(regex("^glue/releases/[a-f0-9]{64}$", var.glue_release))
+    error_message = "A content-addressed Glue release is required."
+  }
+}
+variable "processing_image" {
+  type = string
+  validation {
+    condition     = can(regex("^[0-9]{12}[.]dkr[.]ecr[.][a-z0-9-]+[.]amazonaws[.]com/[a-z0-9_./-]+@sha256:[a-f0-9]{64}$", var.processing_image))
+    error_message = "Use an approved ECR image pinned by digest."
+  }
 }
